@@ -1,0 +1,246 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Math Drop Arcade</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080f0b;color:#e9f9ed;font:16px "DM Sans",system-ui,sans-serif}main{max-width:940px;margin:auto;padding:24px 20px}header,.controls,.choices{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding-bottom:16px}button,input{font:inherit}button{cursor:pointer;color:inherit;background:#173321;border:1px solid #40674b;border-radius:8px;padding:9px 16px;font-weight:700}@media(hover:hover){button:hover{filter:brightness(1.2)}}h1{font:900 clamp(34px,6vw,63px)/1 system-ui;letter-spacing:-4px;margin:0}h1 em{color:#39ff76;font-style:normal}.score{font:bold 18px monospace}.board{position:relative;height:clamp(285px,47vh,470px);border:2px solid #365d43;border-radius:18px;overflow:hidden;background:#000}.lane{position:absolute;top:0;bottom:0;width:25%;border-right:1px dashed #274333}.tile{position:absolute;left:50%;transform:translateX(-50%);color:#fff}.controls{margin:18px 0 10px}.choices button{flex:1;background:#132f1c;border-color:#44865a;font:700 23px monospace}.action{background:#39ff76;color:#041a0b}.panel{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:rgb(0 0 0 / 16%);z-index:2}.dialog{justify-self:center;max-width:calc(100% - 24px);padding:12px 16px;border:1px solid #43684d;border-radius:12px;background:#0d2114}.panel h2{margin:0 0 8px;font-size:32px}.panel p{margin:0 auto 16px;max-width:330px;padding:0 12px}.panel button{justify-self:center}input{width:76px;background:#102318;border:1px solid #4e795b;border-radius:6px;color:white;padding:7px}form{display:flex;gap:6px}#message{color:#b4dec1;min-height:1.4em}[hidden]{display:none!important}@media(max-width:500px){main{padding:12px}.choices{gap:6px}h1{letter-spacing:-2px}}
+.level{display:flex;align-items:center;gap:8px;margin-left:auto;font-weight:700}.level select{font:inherit;color:inherit;background:#173321;border:1px solid #40674b;border-radius:8px;padding:7px;cursor:pointer}
+
+body {
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+button, select, input {min-height:44px}
+button, select {min-width:44px;touch-action:manipulation}
+:focus-visible {outline:2px solid #39ff76;outline-offset:2px}
+button:enabled:active {filter:brightness(1.35)}
+@media(pointer:coarse) {
+ .choices button {min-height:54px}
+ .board {height:clamp(225px,45svh,500px)}
+}
+@media(max-width:500px) {
+ header {padding-bottom:8px}
+ header {gap:6px}
+ h1 {font-size:clamp(20px,5vw,26px);letter-spacing:-1px}
+ .score,.level,#pause {font-size:14px}
+ .score {white-space:nowrap}
+ .level {gap:3px}
+ .level select,#pause {padding-inline:4px}
+ .controls {flex-wrap:wrap;margin:10px 0}
+}
+@media(orientation:landscape) and (max-height:540px) and (min-width:540px) {
+ main {display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,30%);gap:8px 14px;padding:8px 12px}
+ header {grid-column:1/-1;padding-bottom:4px}
+ .board {grid-column:1;grid-row:2/5;height:max(190px,calc(100svh - 100px))}
+ .controls,.choices,#message {grid-column:2}
+ h1 {font-size:30px;margin:0;letter-spacing:-2px}
+ .controls {margin:0;flex-wrap:wrap}
+ .choices {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ #message {margin:0}
+}
+
+.board::before {content:"";position:absolute;inset:4px 0 auto;height:5px;background:linear-gradient(#2c5136,#8acb9a 45%,#14291a 50%);pointer-events:none}
+.chute {
+ position:absolute;top:0;left:0;z-index:1;width:23%;max-width:152px;margin-left:12.5%;
+ transform:translateX(-50%);padding:3px 5px 7px;text-align:center;
+ border:1px solid #89de9e;border-radius:4px 4px 10px 10px;
+ background:linear-gradient(155deg,#456e50,#1c3925 42%,#0d2115);
+ box-shadow:inset 0 2px #c7ffd255,0 3px 8px #0009;
+}
+.preview {display:block;color:#fff;background:#07150b;
+ border:1px solid #477d55;border-radius:4px;min-height:calc(1.25em + 2px)}
+.preview span {display:inline-block;position:relative;z-index:1;will-change:transform}
+.hatch {position:absolute;inset:auto 8% -3px;height:7px;overflow:hidden;border:1px solid #4b7c57;background:#040b07}
+.hatch::before {content:"";display:block;height:100%;background:repeating-linear-gradient(120deg,#65d384 0 8px,#285a35 8px 12px);transform:translateX(var(--slide,0%))}
+
+.bucket {
+ position:absolute;bottom:10px;left:5%;width:90%;
+ border:2px solid white;border-top:0;
+ color:white;text-align:center;
+}
+.bucket ol {display:flex;flex-direction:column-reverse;list-style:none;margin:0;padding:0}
+.board {container-type:inline-size}
+.preview, .tile, .bucket li {
+ font:bold clamp(17px,3vw,27px)/1.25 monospace;
+ font-size:min(clamp(17px,3vw,27px),4.9cqw);
+ white-space:nowrap;
+}
+.bucket li {height:1.25em}
+.missed {color:#ff6464}
+@media(orientation:landscape) and (max-height:540px) { .board {min-height:215px} }
+</style><main><header><h1>Math <em>Drop</em></h1><label class="level">Level <select id="level"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label><span class="score">Score <b id="score">0</b></span><button id="pause" disabled>Pause</button></header><section class="board" id="board" aria-label="Falling math expressions"><div id="dispenser" class="chute" aria-label="Expression dispenser"><span class="preview" id="preview"></span><span class="hatch" aria-hidden="true"></span></div><div class="panel" id="panel"><div class="dialog"><h2 id="title">Ready to drop?</h2><p id="hint">Solve expressions before they land. Keep the buckets from filling up.</p><button class="action" id="start">Start game</button></div></div></section><div class="controls"><strong>Choose an answer</strong><form id="form"><input id="answer" aria-label="Type an answer" placeholder="Type…" maxlength="2" inputmode="numeric" pattern="[0-9]+" autocomplete="off"><button>Enter</button></form></div><div id="choices" class="choices"></div><p id="message" role="status"></p></main><script>
+const el=id=>document.getElementById(id);
+const bucketCapacity=5;
+document.getElementById('hint').textContent='Solve expressions before they land. A bucket with '+bucketCapacity+' expressions ends the round.';
+const lanes=Array.from({length:4},(_,i)=>{
+ const lane=document.createElement('div');
+ lane.className='lane';
+ lane.style.left=i*25+'%';
+ lane.innerHTML='<div class="bucket"><ol aria-label="Bucket '+(i+1)+'">'+ '<li></li>'.repeat(bucketCapacity)+'</ol></div>';
+ el('board').append(lane);
+ return lane;
+});
+let state='ready', tiles=[], counts=[], score=0, last=0;
+let active=null, motion=null, position=0, queued=null, gateTime=null;
+const randomInt=max=>Math.floor(Math.random()*max);
+const level=()=>Number(el('level').value);
+function choices(){
+ const buttons=[];
+ if(active && state==='playing'){
+  const values=new Set([active.value]);
+  while(values.size<4) values.add(randomInt(level()*10));
+  for(const value of [...values].sort((a,b)=>a-b)){
+   const button=document.createElement('button');
+   button.textContent=value;
+   button.onclick=()=>solve(value);
+   buttons.push(button);
+  }
+ }
+ el('choices').replaceChildren(...buttons);
+ el('answer').disabled=state!=='playing';
+ el('form').querySelector('button').disabled=!active || state!=='playing';
+}
+function placeDispenser(column){
+ position=column;
+ el('dispenser').style.left=column*25+'%';
+}
+function moveDispenser(){
+ const destination=randomInt(4);
+ motion={from:position,via:position<1.5?3:0,to:destination,time:0};
+}
+function loadPreview(){
+ const limit=level()*10;
+ const add=Math.random()<0.5;
+ const a=randomInt(limit);
+ const b=randomInt(add?limit-a:a+1);
+ const node=document.createElement('span');
+ node.textContent=a+(add?' + ':' − ')+b;
+ queued={node,value:add?a+b:a-b};
+ el('preview').replaceChildren(node);
+}
+function beginRelease(){
+ gateTime=0;
+ active=queued;
+ choices();
+}
+function spawn(column){
+ const node=queued.node;
+ node.removeAttribute('style');
+ node.classList.add('tile');
+ node.style.top=dropHeight()+'px';
+ lanes[column].append(node);
+ queued.column=column;
+ queued.age=0;
+ tiles.push(queued);
+ loadPreview();
+}
+function dropHeight(){return el('dispenser').offsetHeight+2}
+function animateGate(dt){
+ const previous=gateTime;
+ gateTime+=dt;
+ const opening=0.22, releaseEnd=0.62, cycleEnd=0.82;
+ const fraction=Math.max(0,Math.min(1,gateTime/opening,(cycleEnd-gateTime)/(cycleEnd-releaseEnd)));
+ el('dispenser').style.setProperty('--slide',(-100*fraction)+'%');
+ if(gateTime>opening && previous<releaseEnd){
+  const progress=Math.min(1,(gateTime-opening)/(releaseEnd-opening));
+  const eased=progress*progress*(3-2*progress);
+  const preview=el('preview');
+  const startCenter=el('dispenser').clientTop+preview.offsetTop+preview.offsetHeight/2;
+  const travel=dropHeight()+queued.node.offsetHeight/2-startCenter;
+  queued.node.style.transform='translateY('+travel*eased+'px)';
+  if(progress===1)spawn(position);
+ }
+ if(gateTime>=cycleEnd)gateTime=null;
+}
+function solve(value){
+ if(state!=='playing'||!active)return;
+ const tile=active;
+ active=null;
+ el('answer').value='';
+ if(value===tile.value){
+  tile.node.remove();
+  tiles=tiles.filter(t=>t!==tile);
+  if(tile===queued){
+   gateTime=null;
+   el('dispenser').style.setProperty('--slide','0%');
+   loadPreview();
+  }
+  el('score').textContent=++score;
+ }else{
+  tile.node.classList.add('missed');
+ }
+ el('message').textContent=tile.node.textContent+' = '+tile.value+(value===tile.value?' ✓':'');
+ moveDispenser();
+ choices();
+}
+function overlay(mode,title,hint,button){
+ state=mode;el('title').textContent=title;el('hint').textContent=hint;el('start').textContent=button;el('panel').hidden=false;el('pause').disabled=true;choices();
+}
+function play(){
+ const resume=state==='paused';
+ state='playing';
+ if(!resume){
+  tiles.forEach(t=>t.node.remove());tiles=[];counts=[0,0,0,0];motion=null;
+  lanes.forEach(l=>{
+   l.querySelectorAll('li').forEach(slot=>{
+    slot.textContent='';
+    slot.classList.remove('missed');
+   });
+  });
+  placeDispenser(randomInt(4));
+  score=0;el('score').textContent=0;el('answer').value='';el('message').textContent='';
+  el('dispenser').style.setProperty('--slide','0%');
+  queued.node.removeAttribute('style');
+  queued.node.classList.remove('missed');
+  beginRelease();
+ }else choices();
+ el('panel').hidden=true;el('pause').disabled=false;last=performance.now();
+}
+function tick(now){
+ if(state==='playing'){
+  const dt=Math.max(0,now-last)/1000;
+  if(gateTime!==null){
+   animateGate(dt);
+  }else if(motion){
+   motion.time+=dt;
+   const phase=Math.min(2,motion.time/0.4);
+   const back=phase>=1;
+   const t=back?phase-1:phase;
+   const start=back?motion.via:motion.from, end=back?motion.to:motion.via;
+   placeDispenser(start+(end-start)*t*t*(3-2*t));
+   if(phase===2){motion=null;beginRelease()}
+  }
+  const speed=1+(6.5-1)*(level()-1)/9;
+  for(const tile of [...tiles]){
+   tile.age+=dt*speed;
+   const lane=lanes[tile.column];
+   const bucket=lane.querySelector('.bucket');
+   const slot=bucket.querySelectorAll('li')[counts[tile.column]];
+   const distance=bucket.offsetTop+slot.offsetTop-dropHeight();
+   tile.node.style.top=dropHeight()+Math.min(1,tile.age/9)*distance+'px';
+   if(tile.age<9)continue;
+   slot.textContent=tile.node.textContent;
+   slot.classList.toggle('missed',tile.node.classList.contains('missed'));
+   counts[tile.column]++;
+   tiles=tiles.filter(t=>t!==tile);
+   tile.node.remove();
+   if(tile===active){active=null;el('answer').value='';moveDispenser();choices()}
+   if(counts[tile.column]===bucketCapacity){
+    overlay('over','Game over','Bucket '+(tile.column+1)+' filled up. You solved '+score+' expressions.','Play again');
+    break;
+   }
+  }
+ }
+ last=now;requestAnimationFrame(tick);
+}
+// Generate the next question under the newly selected level's limit.
+el('level').onchange=()=>{
+ if(motion && queued.node.classList.contains('missed'))return;
+ loadPreview();
+ if(active){
+  active.node.remove();tiles=tiles.filter(t=>t!==active);
+  el('answer').value='';beginRelease();
+ }
+};
+el('start').onclick=play;el('pause').onclick=()=>overlay('paused','Paused','Your expressions are waiting.','Resume game');
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')el('pause').click()});
+el('form').onsubmit=e=>{e.preventDefault();if(el('answer').value)solve(Number(el('answer').value));el('answer').value=''};
+document.addEventListener('keydown',e=>{if(state==='playing'&&/^\d$/.test(e.key)&&!e.metaKey&&!e.ctrlKey&&document.activeElement!==el('answer')&&document.activeElement!==el('level')){el('answer').focus()}});
+loadPreview();choices();requestAnimationFrame(tick);
+</script></html>
