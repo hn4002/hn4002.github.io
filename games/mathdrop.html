@@ -64,7 +64,11 @@ button:enabled:active {filter:brightness(1.35)}
 .bucket li {height:1.25em}
 .missed {color:#ff6464}
 @media(orientation:landscape) and (max-height:540px) { .board {min-height:215px} }
-</style><main><header><h1>Math <em>Drop</em></h1><label class="level">Level <select id="level"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label><span class="score">Score <b id="score">0</b></span><button id="pause" disabled>Pause</button></header><section class="board" id="board" aria-label="Falling math expressions"><div id="dispenser" class="chute" aria-label="Expression dispenser"><span class="preview" id="preview"></span><span class="hatch" aria-hidden="true"></span></div><div class="panel" id="panel"><div class="dialog"><h2 id="title">Ready to drop?</h2><p id="hint">Solve expressions before they land. Keep the buckets from filling up.</p><button class="action" id="start">Start game</button></div></div></section><div class="controls"><strong>Choose an answer</strong><form id="form"><input id="answer" aria-label="Type an answer" placeholder="Type…" maxlength="2" inputmode="numeric" pattern="[0-9]+" autocomplete="off"><button>Enter</button></form></div><div id="choices" class="choices"></div><p id="message" role="status"></p></main><script>
+#sound {padding:0;width:44px;flex:none;color:#39ff76}
+#sound svg {width:21px;height:21px;vertical-align:middle}
+#sound[aria-pressed="false"] .waves,#sound[aria-pressed="true"] .slash {display:none}
+@media(max-width:390px){header{gap:3px}header h1{width:48px;font-size:18px} .level{gap:1px}}
+</style><main><header><h1>Math <em>Drop</em></h1><label class="level">Level <select id="level"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label><span class="score">Score <b id="score">0</b></span><button id="pause" disabled>Pause</button><button id="sound" aria-label="Game sound" title="Mute sound" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="slash" d="m16 9 6 6m0-6-6 6"/></svg></button></header><section class="board" id="board" aria-label="Falling math expressions"><div id="dispenser" class="chute" aria-label="Expression dispenser"><span class="preview" id="preview"></span><span class="hatch" aria-hidden="true"></span></div><div class="panel" id="panel"><div class="dialog"><h2 id="title">Ready to drop?</h2><p id="hint">Solve expressions before they land. Keep the buckets from filling up.</p><button class="action" id="start">Start game</button></div></div></section><div class="controls"><strong>Choose an answer</strong><form id="form"><input id="answer" aria-label="Type an answer" placeholder="Type…" maxlength="2" inputmode="numeric" pattern="[0-9]+" autocomplete="off"><button>Enter</button></form></div><div id="choices" class="choices"></div><p id="message" role="status"></p></main><script>
 const el=id=>document.getElementById(id);
 const bucketCapacity=5;
 document.getElementById('hint').textContent='Solve expressions before they land. A bucket with '+bucketCapacity+' expressions ends the round.';
@@ -80,6 +84,61 @@ let state='ready', tiles=[], counts=[], score=0, last=0;
 let active=null, motion=null, position=0, queued=null, gateTime=null;
 const randomInt=max=>Math.floor(Math.random()*max);
 const level=()=>Number(el('level').value);
+let audioContext, soundBus, soundOn=true;
+try {soundOn=localStorage.getItem('math-drop-sound')!=='off'} catch {}
+const cues={
+ release:{wave:'triangle',gain:.24,notes:[[520,340,0,.09]]},
+ correct:{wave:'sine',gain:.82,notes:[[659,659,0,.13],[830,830,.12,.14],[988,988,.25,.25]]},
+ wrong:{wave:'sawtooth',gain:.34,notes:[[440,350,0,.16],[330,240,.19,.24]]},
+ land:{wave:'triangle',gain:.75,notes:[[740,460,0,.09],[460,360,.10,.13]]},
+ over:{wave:'triangle',gain:.75,notes:[[659,659,0,.19],[523,523,.20,.19],[392,392,.40,.19],[294,262,.60,.42]]}
+};
+const soundVolume=.24;
+function enableAudio(){
+ if(!soundOn)return;
+ try {
+  const Audio=window.AudioContext || window.webkitAudioContext;
+  if(!Audio)return;
+  if(!audioContext){
+   audioContext=new Audio();
+   soundBus=audioContext.createGain();
+   soundBus.gain.value=soundVolume;
+   soundBus.connect(audioContext.destination);
+  }
+  if(audioContext.state!=='running')audioContext.resume().catch(()=>{});
+ }catch{}
+}
+function cue(name){
+ if(!soundOn || !soundBus || audioContext.state==='closed')return;
+ const {wave,gain,notes}=cues[name];
+ for(const [from,to,delay,duration] of notes){
+  const start=audioContext.currentTime+delay, end=start+duration;
+  const tone=audioContext.createOscillator(), envelope=audioContext.createGain();
+  tone.type=wave;
+  tone.frequency.setValueAtTime(from,start);
+  tone.frequency.exponentialRampToValueAtTime(to,end);
+  envelope.gain.setValueAtTime(.001,start);
+  envelope.gain.exponentialRampToValueAtTime(gain,start+.009);
+  envelope.gain.setValueAtTime(gain,start+duration*.62);
+  envelope.gain.exponentialRampToValueAtTime(.001,end);
+  tone.connect(envelope);envelope.connect(soundBus);
+  tone.onended=()=>{tone.disconnect();envelope.disconnect()};
+  tone.start(start);tone.stop(end);
+ }
+}
+function updateSoundButton(){
+ el('sound').setAttribute('aria-pressed',String(soundOn));
+ el('sound').title=soundOn?'Mute sound':'Enable sound';
+}
+el('sound').onclick=()=>{
+ soundOn=!soundOn;
+ enableAudio();
+ if(soundBus)soundBus.gain.value=soundOn ? soundVolume : 0;
+ try {localStorage.setItem('math-drop-sound',soundOn?'on':'off')}catch{}
+ updateSoundButton();
+ if(soundOn)cue('release');
+};
+updateSoundButton();
 function choices(){
  const buttons=[];
  if(active && state==='playing'){
@@ -120,6 +179,7 @@ function beginRelease(){
  choices();
 }
 function spawn(column){
+ cue('release');
  const node=queued.node;
  node.removeAttribute('style');
  node.classList.add('tile');
@@ -150,6 +210,8 @@ function animateGate(dt){
 }
 function solve(value){
  if(state!=='playing'||!active)return;
+ enableAudio();
+ cue(value===active.value?'correct':'wrong');
  const tile=active;
  active=null;
  el('answer').value='';
@@ -173,6 +235,7 @@ function overlay(mode,title,hint,button){
  state=mode;el('title').textContent=title;el('hint').textContent=hint;el('start').textContent=button;el('panel').hidden=false;el('pause').disabled=true;choices();
 }
 function play(){
+ enableAudio();
  const resume=state==='paused';
  state='playing';
  if(!resume){
@@ -218,6 +281,7 @@ function tick(now){
    slot.textContent=tile.node.textContent;
    slot.classList.toggle('missed',tile.node.classList.contains('missed'));
    counts[tile.column]++;
+   cue(counts[tile.column]===bucketCapacity?'over':'land');
    tiles=tiles.filter(t=>t!==tile);
    tile.node.remove();
    if(tile===active){active=null;el('answer').value='';moveDispenser();choices()}
