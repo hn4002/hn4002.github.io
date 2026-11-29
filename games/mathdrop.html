@@ -68,7 +68,10 @@ button:enabled:active {filter:brightness(1.35)}
 #sound svg {width:21px;height:21px;vertical-align:middle}
 #sound[aria-pressed="false"] .waves,#sound[aria-pressed="true"] .slash {display:none}
 @media(max-width:390px){header{gap:3px}header h1{width:48px;font-size:18px} .level{gap:1px}}
-</style><main><header><h1>Math <em>Drop</em></h1><label class="level">Level <select id="level"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label><span class="score">Score <b id="score">0</b></span><button id="pause" disabled>Pause</button><button id="sound" aria-label="Game sound" title="Mute sound" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="slash" d="m16 9 6 6m0-6-6 6"/></svg></button></header><section class="board" id="board" aria-label="Falling math expressions"><div id="dispenser" class="chute" aria-label="Expression dispenser"><span class="preview" id="preview"></span><span class="hatch" aria-hidden="true"></span></div><div class="panel" id="panel"><div class="dialog"><h2 id="title">Ready to drop?</h2><p id="hint">Solve expressions before they land. Keep the buckets from filling up.</p><button class="action" id="start">Start game</button></div></div></section><div class="controls"><strong>Choose an answer</strong><form id="form"><input id="answer" aria-label="Type an answer" placeholder="Type…" maxlength="2" inputmode="numeric" pattern="[0-9]+" autocomplete="off"><button>Enter</button></form></div><div id="choices" class="choices"></div><p id="message" role="status"></p></main><script>
+.dialog .level {justify-content:center;margin:0 0 12px}
+header .score:first-of-type {margin-left:auto}
+header .level + .score:first-of-type {margin-left:0}
+</style><main><header><h1>Math <em>Drop</em></h1><span class="score">Score <b id="score">0</b></span><button id="pause" disabled>Pause</button><button id="sound" aria-label="Game sound" title="Mute sound" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="slash" d="m16 9 6 6m0-6-6 6"/></svg></button></header><section class="board" id="board" aria-label="Falling math expressions"><div id="dispenser" class="chute" aria-label="Expression dispenser"><span class="preview" id="preview"></span><span class="hatch" aria-hidden="true"></span></div><div class="panel" id="panel"><div class="dialog"><h2 id="title">Ready to drop?</h2><p id="hint">Solve expressions before they land. Keep the buckets from filling up.</p><label class="level">Level <select id="level"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label><button class="action" id="start">Start game</button></div></div></section><div class="controls"><strong>Choose an answer</strong><form id="form"><input id="answer" aria-label="Type an answer" placeholder="Type…" maxlength="2" inputmode="numeric" pattern="[0-9]+" autocomplete="off"><button>Enter</button></form></div><div id="choices" class="choices"></div><p id="message" role="status"></p></main><script>
 const el=id=>document.getElementById(id);
 const bucketCapacity=5;
 document.getElementById('hint').textContent='Solve expressions before they land. A bucket with '+bucketCapacity+' expressions ends the round.';
@@ -232,9 +235,11 @@ function solve(value){
  choices();
 }
 function overlay(mode,title,hint,button){
+ if(mode==='over')el('start').before(el('level').parentElement);
  state=mode;el('title').textContent=title;el('hint').textContent=hint;el('start').textContent=button;el('panel').hidden=false;el('pause').disabled=true;choices();
 }
 function play(){
+ el('score').parentElement.before(el('level').parentElement);
  enableAudio();
  const resume=state==='paused';
  state='playing';
@@ -286,7 +291,8 @@ function tick(now){
    tile.node.remove();
    if(tile===active){active=null;el('answer').value='';moveDispenser();choices()}
    if(counts[tile.column]===bucketCapacity){
-    overlay('over','Game over','Bucket '+(tile.column+1)+' filled up. You solved '+score+' expressions.','Play again');
+    const result=score===0?'Ready to try again?':'You got '+score+' right!';
+    overlay('over','Game over','Bucket '+(tile.column+1)+' filled up. '+result,'Play again');
     break;
    }
   }
