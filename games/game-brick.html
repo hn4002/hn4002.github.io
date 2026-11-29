@@ -244,21 +244,27 @@ const holds = new Map();
 try { best = Number(localStorage.getItem('neon-stack-best')) || 0; } catch {}
 
 const effects = {
-  start: [330, 440, 660],
-  move: [420],
-  down: [310],
+  start: [392, 523.25, 659.25, 783.99],
+  left: [587.33, 493.88],
+  right: [493.88, 659.25],
+  down: [440, 329.63],
   rotate: [590, 780],
-  drop: [690, 370],
-  lock: [480, 310],
-  clear: [440, 554, 659],
-  level: [440, 554, 659, 880],
-  over: [520, 390, 260]
+  drop: [783.99, 523.25, 349.23],
+  lock: [392, 293.66],
+  clear: [523.25, 659.25, 783.99, 1046.50],
+  level: [523.25, 659.25, 783.99, 987.77, 1046.50]
 };
+const gameOverMelody = [
+  [659.25, 1], [783.99, 1], [880, 2], [783.99, 1], [659.25, 1], [587.33, 2],
+  [523.25, 1], [659.25, 1], [783.99, 2], [659.25, 1], [587.33, 1], [523.25, 2],
+  [440, 1], [523.25, 1], [659.25, 2], [587.33, 1], [493.88, 1], [523.25, 4]
+];
 const AudioEngine = window.AudioContext || window.webkitAudioContext;
 const soundButton = byId('sound');
 let soundEnabled = true;
 let audio;
 let volume;
+let melodyOutput;
 
 try { soundEnabled = localStorage.getItem('neon-stack-sound') !== 'off'; } catch {}
 
@@ -284,29 +290,57 @@ function enableAudio() {
   }
 }
 
+function playTone(frequency, start, duration, peak, output) {
+  const tone = audio.createOscillator();
+  const envelope = audio.createGain();
+  tone.type = 'triangle';
+  tone.frequency.value = frequency;
+  envelope.gain.setValueAtTime(.001, start);
+  envelope.gain.exponentialRampToValueAtTime(peak, start + .006);
+  envelope.gain.exponentialRampToValueAtTime(.001, start + duration - .004);
+  tone.connect(envelope);
+  envelope.connect(output);
+  tone.start(start);
+  tone.stop(start + duration);
+  tone.onended = () => {
+    tone.disconnect();
+    envelope.disconnect();
+  };
+}
+
 function playEffect(name) {
   if (!soundEnabled || !volume || audio.state === 'closed') return;
   const now = audio.currentTime;
-  const movement = name === 'move' || name === 'down';
-  const duration = movement ? .034 : .1;
-  const peak = movement ? .14 : .38;
+  const movement = name === 'left' || name === 'right' || name === 'down';
+  const spacing = movement ? .022 : .055;
+  const duration = movement ? .027 : .1;
+  const peak = movement ? .22 : name === 'lock' ? .24 : .38;
   effects[name].forEach((frequency, index) => {
-    const start = now + index * .055;
-    const tone = audio.createOscillator();
-    const envelope = audio.createGain();
-    tone.type = 'triangle';
-    tone.frequency.value = frequency;
-    envelope.gain.setValueAtTime(.001, start);
-    envelope.gain.exponentialRampToValueAtTime(peak, start + .006);
-    envelope.gain.exponentialRampToValueAtTime(.001, start + duration - .004);
-    tone.connect(envelope);
-    envelope.connect(volume);
-    tone.start(start);
-    tone.stop(start + duration);
-    tone.onended = () => {
-      tone.disconnect();
-      envelope.disconnect();
-    };
+    playTone(frequency, now + index * spacing, duration, peak, volume);
+  });
+}
+
+function stopGameOverMelody() {
+  if (melodyOutput) melodyOutput.disconnect();
+  melodyOutput = null;
+}
+
+function playGameOverMelody() {
+  if (!soundEnabled || !volume || audio.state === 'closed') return;
+  stopGameOverMelody();
+  melodyOutput = audio.createGain();
+  melodyOutput.connect(volume);
+  const beat = .27;
+  const opening = audio.currentTime;
+  let start = opening;
+  for (const [frequency, beats] of gameOverMelody) {
+    const length = beats * beat;
+    playTone(frequency, start, length * .92, .34, melodyOutput);
+    start += length;
+  }
+  const bassNotes = [220, 196, 174.61, 196, 220, 196, 130.81];
+  bassNotes.forEach((frequency, index) => {
+    playTone(frequency, opening + index * beat * 4, beat * 2, .16, melodyOutput);
   });
 }
 
@@ -314,6 +348,7 @@ soundButton.addEventListener('click', () => {
   soundEnabled = !soundEnabled;
   try { localStorage.setItem('neon-stack-sound', soundEnabled ? 'on' : 'off'); } catch {}
   updateSoundButton();
+  if (!soundEnabled) stopGameOverMelody();
   if (soundEnabled) {
     enableAudio();
     playEffect('rotate');
@@ -456,7 +491,7 @@ function setState(value) {
     updateStats();
   }
   state = value;
-  if (value === 'over') playEffect('over');
+  if (value === 'over') playGameOverMelody();
   if (value !== 'playing') holds.clear();
   const pause = byId('pause');
   pause.disabled = value === 'ready' || value === 'over';
@@ -502,7 +537,7 @@ function action(name) {
     if (fits(active.shape, active.x + dx, active.y + dy)) {
       active.x += dx;
       active.y += dy;
-      playEffect(dy ? 'down' : 'move');
+      playEffect(name);
       if (dy) {
         score++;
         updateStats();
@@ -544,6 +579,7 @@ function frame(now) {
 byId('play').addEventListener('click', () => {
   enableAudio();
   if (state !== 'paused') {
+    stopGameOverMelody();
     board = Array.from({ length: rows }, emptyRow);
     bag = [];
     score = lines = 0;
